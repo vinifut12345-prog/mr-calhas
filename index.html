@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MR CALHAS - Orçamentos</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    background: #f2f4f7;
+    color: #222;
+}
+
+header {
+    background: #111827;
+    color: white;
+    padding: 22px;
+    text-align: center;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+header p {
+    margin: 5px 0 0;
+    color: #cbd5e1;
+}
+
+.container {
+    max-width: 1000px;
+    margin: 25px auto;
+    padding: 0 15px;
+}
+
+.card {
+    background: white;
+    padding: 22px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.08);
+}
+
+h2 {
+    margin-top: 0;
+    color: #111827;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+.servico {
+    display: grid;
+    grid-template-columns: 1fr 100px 150px 45px;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 10px;
+}
+
+button {
+    border: 0;
+    border-radius: 8px;
+    padding: 12px 18px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.btn-add {
+    background: #2563eb;
+    color: white;
+}
+
+.btn-remove {
+    background: #dc2626;
+    color: white;
+    padding: 12px;
+}
+
+.btn-pdf {
+    background: #16a34a;
+    color: white;
+    width: 100%;
+    font-size: 17px;
+    padding: 15px;
+}
+
+.totais {
+    margin-top: 20px;
+    border-top: 1px solid #ddd;
+    padding-top: 15px;
+    text-align: right;
+}
+
+.total-linha {
+    margin: 8px 0;
+    font-size: 17px;
+}
+
+.total-final {
+    font-size: 25px;
+    font-weight: bold;
+    color: #16a34a;
+}
+
+.desconto {
+    max-width: 220px;
+    margin-left: auto;
+}
+
+@media(max-width:700px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .servico {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .servico input:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .btn-remove {
+        width: 100%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>MR CALHAS</h1>
+    <p>Gerador de Orçamentos</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>👤 Dados do Cliente</h2>
+
+        <div class="grid">
+
+            <div>
+                <label>Nome</label>
+                <input id="cliente" placeholder="Nome do cliente">
+            </div>
+
+            <div>
+                <label>Telefone</label>
+                <input id="telefone" placeholder="(00) 00000-0000">
+            </div>
+
+            <div style="grid-column:1/-1">
+                <label>Endereço</label>
+                <input id="endereco" placeholder="Endereço do cliente">
+            </div>
+
+        </div>
+    </div>
+
+    <div class="card">
+
+        <h2>🔧 Serviços / Produtos</h2>
+
+        <div id="servicos"></div>
+
+        <button class="btn-add" onclick="adicionarServico()">
+            + Adicionar serviço
+        </button>
+
+        <div class="totais">
+
+            <div class="total-linha">
+                Subtotal:
+                <strong id="subtotal">R$ 0,00</strong>
+            </div>
+
+            <div class="desconto">
+
+                <label>Desconto (R$)</label>
+
+                <input
+                    type="number"
+                    id="desconto"
+                    value="0"
+                    min="0"
+                    step="0.01"
+                    oninput="calcular()"
+                >
+
+            </div>
+
+            <div class="total-linha total-final">
+                Total:
+                <span id="total">R$ 0,00</span>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <button class="btn-pdf" onclick="gerarPDF()">
+            📄 GERAR ORÇAMENTO EM PDF
+        </button>
+
+    </div>
+
+</div>
+
+<script>
+
+let contador = 0;
+
+function adicionarServico() {
+
+    contador++;
+
+    const div = document.createElement("div");
+
+    div.className = "servico";
+
+    div.id = "servico-" + contador;
+
+    div.innerHTML = `
+        <div>
+            <label>Descrição</label>
+            <input
+                class="descricao"
+                placeholder="Ex: Calha galvanizada"
+            >
+        </div>
+
+        <div>
+            <label>Qtd.</label>
+            <input
+                class="quantidade"
+                type="number"
+                value="1"
+                min="1"
+                oninput="calcular()"
+            >
+        </div>
+
+        <div>
+            <label>Valor unitário</label>
+            <input
+                class="valor"
+                type="number"
+                value="0"
+                min="0"
+                step="0.01"
+                oninput="calcular()"
+            >
+        </div>
+
+        <button
+            class="btn-remove"
+            onclick="removerServico(${contador})"
+        >
+            ×
+        </button>
+    `;
+
+    document.getElementById("servicos").appendChild(div);
+
+    calcular();
+}
+
+function removerServico(id) {
+
+    const elemento =
+        document.getElementById("servico-" + id);
+
+    if (elemento) {
+        elemento.remove();
+    }
+
+    calcular();
+}
+
+function moeda(valor) {
+
+    return valor.toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL"
+    });
+
+}
+
+function calcular() {
+
+    let subtotal = 0;
+
+    const servicos =
+        document.querySelectorAll(".servico");
+
+    servicos.forEach(servico => {
+
+        const quantidade =
+            Number(
+                servico.querySelector(".quantidade").value
+            ) || 0;
+
+        const valor =
+            Number(
+                servico.querySelector(".valor").value
+            ) || 0;
+
+        subtotal += quantidade * valor;
+
+    });
+
+    const desconto =
+        Number(
+            document.getElementById("desconto").value
+        ) || 0;
+
+    const total =
+        Math.max(0, subtotal - desconto);
+
+    document.getElementById("subtotal").textContent =
+        moeda(subtotal);
+
+    document.getElementById("total").textContent =
+        moeda(total);
+
+    return {
+        subtotal,
+        desconto,
+        total
+    };
+}
+
+function gerarPDF() {
+
+    if (!window.jspdf) {
+        alert("Erro ao carregar o sistema de PDF. Verifique sua internet e tente novamente.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+
+    const pdf = new jsPDF();
+
+    const cliente =
+        document.getElementById("cliente").value ||
+        "Não informado";
+
+    const telefone =
+        document.getElementById("telefone").value ||
+        "Não informado";
+
+    const endereco =
+        document.getElementById("endereco").value ||
+        "Não informado";
+
+    const calculo = calcular();
+
+    /*
+     * ============================
+     * CABEÇALHO DO PDF
+     * ============================
+     */
+
+    pdf.setFillColor(17, 24, 39);
+
+    pdf.rect(
+        0,
+        0,
+        210,
+        48,
+        "F"
+    );
+
+    pdf.setTextColor(255, 255, 255);
+
+    pdf.setFont(
+        "helvetica",
+        "bold"
+    );
+
+    pdf.setFontSize(24);
+
+    pdf.text(
+        "MR CALHAS",
+        15,
+        16
+    );
+
+    pdf.setFontSize(13);
+
+    pdf.text(
+        "Marquinhos",
+        15,
+        25
+    );
+
+    pdf.setFont(
+        "helvetica",
+        "normal"
+    );
+
+    pdf.setFontSize(10);
+
+    pdf.text(
+        "34 99999-49067",
+        15,
+        34
+    );
+
+    pdf.text(
+        "34 98867-5883",
+        15,
+        41
+    );
+
+    pdf.setFontSize(10);
+
+    const data =
+        new Date().toLocaleDateString("pt-BR");
+
+    pdf.text(
+        "Data: " + data,
+        195,
+        20,
+        {
+            align: "right"
+        }
+    );
+
+    pdf.setTextColor(
+        30,
+        30,
+        30
+    );
+
+    /*
+     * ============================
+     * CLIENTE
+     * ============================
+     */
+
+    pdf.setFont(
+        "helvetica",
+        "bold"
+    );
+
+    pdf.setFontSize(14);
+
+    pdf.text(
+        "Dados do Cliente",
+        15,
+        62
+    );
+
+    pdf.setFont(
+        "helvetica",
+        "normal"
+    );
+
+    pdf.setFontSize(11);
+
+    pdf.text(
+        "Nome: " + cliente,
+        15,
+        71
+    );
+
+    pdf.text(
+        "Telefone: " + telefone,
+        15,
+        79
+    );
+
+    pdf.text(
+        "Endereço: " + endereco,
+        15,
+        87
+    );
+
+    /*
+     * ============================
+     * SERVIÇOS
+     * ============================
+     */
+
+    const linhas = [];
+
+    document
+        .querySelectorAll(".servico")
+        .forEach(servico => {
+
+            const descricao =
+                servico.querySelector(
+                    ".descricao"
+                ).value ||
+                "Serviço";
+
+            const quantidade =
+                Number(
+                    servico.querySelector(
+                        ".quantidade"
+                    ).value
+                ) || 0;
+
+            const valor =
+                Number(
+                    servico.querySelector(
+                        ".valor"
+                    ).value
+                ) || 0;
+
+            const totalLinha =
+                quantidade * valor;
+
+            linhas.push([
+                descricao,
+                quantidade,
+                moeda(valor),
+                moeda(totalLinha)
+            ]);
+
+        });
+
+    pdf.autoTable({
+
+        startY: 98,
+
+        head: [[
+            "Descrição",
+            "Qtd.",
+            "Valor Unit.",
+            "Total"
+        ]],
+
+        body: linhas,
+
+        theme: "grid",
+
+        headStyles: {
+            fillColor: [
+                17,
+                24,
+                39
+            ],
+            textColor: 255
+        },
+
+        styles: {
+            fontSize: 10
+        }
+
+    });
+
+    /*
+     * ============================
+     * TOTAIS
+     * ============================
+     */
+
+    let y =
+        pdf.lastAutoTable.finalY + 15;
+
+    pdf.setFont(
+        "helvetica",
+        "normal"
+    );
+
+    pdf.setFontSize(11);
+
+    pdf.text(
+        "Subtotal: " +
+        moeda(calculo.subtotal),
+        195,
+        y,
+        {
+            align: "right"
+        }
+    );
+
+    y += 8;
+
+    pdf.text(
+        "Desconto: " +
+        moeda(calculo.desconto),
+        195,
+        y,
+        {
+            align: "right"
+        }
+    );
+
+    y += 10;
+
+    pdf.setFont(
+        "helvetica",
+        "bold"
+    );
+
+    pdf.setFontSize(15);
+
+    pdf.text(
+        "TOTAL: " +
+        moeda(calculo.total),
+        195,
+        y,
+        {
+            align: "right"
+        }
+    );
+
+    /*
+     * ============================
+     * RODAPÉ
+     * ============================
+     */
+
+    y += 25;
+
+    pdf.setFont(
+        "helvetica",
+        "normal"
+    );
+
+    pdf.setFontSize(9);
+
+    pdf.text(
+        "MR CALHAS - Marquinhos",
+        105,
+        y,
+        {
+            align: "center"
+        }
+    );
+
+    y += 6;
+
+    pdf.text(
+        "34 99999-49067 | 34 98867-5883",
+        105,
+        y,
+        {
+            align: "center"
+        }
+    );
+
+    /*
+     * ============================
+     * SALVAR PDF
+     * ============================
+     */
+
+    const nomeArquivo =
+        cliente !== "Não informado"
+        ? cliente
+            .replace(
+                /[^a-zA-Z0-9À-ÿ ]/g,
+                ""
+            )
+            .trim()
+        : "cliente";
+
+    pdf.save(
+        "Orcamento-MR-Calhas-" +
+        nomeArquivo +
+        ".pdf"
+    );
+}
+
+// Adiciona o primeiro serviço
+adicionarServico();
+
+</script>
+
+</body>
+</html>
